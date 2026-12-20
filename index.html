@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070d">
+<link rel="icon" href="data:,">
 <title>codex-live — chat en direct</title>
 <style>
   :root {
@@ -255,6 +256,44 @@
   .toolbar .btn { flex: 1 1 auto; text-align: center; }
   .foot { text-align: center; font-family: var(--mono); font-size: 10.5px; color: #4f6577; padding: 2px 0 4px; }
 
+  /* ===== Composeur & envoi ===== */
+  .composer { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 2px; }
+  .attaches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .att { position: relative; display: flex; align-items: center; gap: 6px;
+    border: 1px solid var(--line); background: rgba(159, 245, 232, 0.06); border-radius: 12px; padding: 4px 26px 4px 4px; }
+  .att img, .att video { width: 38px; height: 38px; object-fit: cover; border-radius: 8px; background: #000; display: block; flex: none; }
+  .att .doc { width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; background: rgba(159, 245, 232, 0.1); font-size: 17px; flex: none; }
+  .att .nm { font-size: 11.5px; color: #cfe0ea; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .att .sz { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .att .rm { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%;
+    border: 0; background: rgba(0, 0, 0, 0.35); color: var(--ink); font-size: 12px; line-height: 1; cursor: pointer; padding: 0; }
+  .composer-row { display: flex; align-items: flex-end; gap: 5px; border: 1px solid var(--line); border-radius: 22px;
+    background: #040912; padding: 5px 6px 5px 7px; }
+  .composer-row:focus-within { border-color: rgba(159, 245, 232, 0.5); }
+  .cbtn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-soft);
+    background: rgba(159, 245, 232, 0.06); display: grid; place-items: center; font-size: 17px; cursor: pointer;
+    user-select: none; touch-action: manipulation; color: var(--ink); }
+  .cbtn:active { transform: scale(0.95); }
+  #input { flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: var(--ink);
+    font: 15px/1.4 var(--sans); padding: 8px 2px; max-height: 112px; }
+  #input::placeholder { color: #5f788c; }
+  .send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: #05121a;
+    font-size: 17px; font-weight: 800; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; padding: 0; }
+  .send:active { transform: scale(0.95); }
+  .send[disabled] { opacity: 0.35; }
+  .composer-note { font-size: 10.5px; font-family: var(--mono); color: #5f788c; padding: 0 4px; line-height: 1.4; overflow-wrap: anywhere; }
+  .composer-note.warn { color: var(--amber); }
+  .composer-note.bad { color: #ff8a8a; }
+  .composer-note.ok { color: var(--green); }
+  input.vhidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
+  .bubble .medias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .bubble .medias img, .bubble .medias video { width: 170px; max-width: 100%; max-height: 190px; border-radius: 10px; display: block; background: #000; object-fit: cover; }
+  .bubble .medias .mload { width: 130px; height: 84px; border-radius: 10px; background: rgba(0, 0, 0, 0.3);
+    display: grid; place-items: center; font-size: 11px; font-family: var(--mono); }
+  .user-meta.ok { color: var(--green); }
+  .user-meta.ko { color: var(--red); }
+  .user-meta.wait { color: var(--amber); }
+
   @media (min-width: 760px) {
     .bubble { max-width: min(78%, 680px); }
     #chat { padding: 8px 4px 18px; }
@@ -275,20 +314,20 @@
   <section id="setup">
     <div class="card">
       <p class="kicker">VUE CHAT · CODEX EN DIRECT</p>
-      <h1>Suivre Codex comme un chat, en direct</h1>
+      <h1>Suivre et piloter Codex comme un chat</h1>
       <p class="lede">Cette page lit <code class="inl">status.md</code> du dépôt privé
-        <code class="inl">thierryzhou973-hue/codex-live</code> et l’affiche comme une conversation :
-        message utilisateur, réponses et avancements de Codex — le code et les commandes restent repliés.
-        Le dépôt étant privé, il faut coller une fois un jeton GitHub en lecture seule.</p>
+        <code class="inl">thierryzhou973-hue/codex-live</code> et l’affiche comme une conversation.
+        En bas, écris à Codex : tes messages, images et vidéos sont déposés dans <code class="inl">inbox/</code>
+        du dépôt (le code et les commandes restent repliés). Le dépôt étant privé, il faut coller une fois un jeton GitHub.</p>
 
       <ol class="steps">
         <li>Ouvre GitHub → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
         <li><b>Repository access</b> : <i>Only select repositories</i> → <code class="inl">codex-live</code>.</li>
-        <li><b>Permissions</b> → <i>Repository permissions</i> → <b>Contents</b> : <b>Read-only</b>. (Un token classique avec le scope <code class="inl">repo</code> marche aussi.)</li>
+        <li><b>Permissions</b> → <i>Repository permissions</i> → <b>Contents</b> : <b>Read and write</b> pour lire <i>et</i> envoyer. (<b>Read-only</b> suffit pour seulement lire : l’envoi est alors désactivé.) Un token classique avec le scope <code class="inl">repo</code> marche aussi.</li>
         <li>Génère, copie le jeton <code class="inl">github_pat_…</code> et colle-le ci-dessous.</li>
       </ol>
 
-      <label class="fld" for="token">JETON GITHUB (LECTURE SEULE)</label>
+      <label class="fld" for="token">JETON GITHUB (LECTURE + ÉCRITURE POUR ENVOYER)</label>
       <div class="tokwrap">
         <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_… ou ghp_…">
         <button id="toggleTok" type="button">Afficher</button>
@@ -299,7 +338,9 @@
       </div>
       <div id="setupErr" class="err hidden"></div>
       <p class="note">Le jeton reste stocké sur cet appareil uniquement (localStorage) et n’est envoyé qu’à
-        <code class="inl">api.github.com</code>. Tu peux le révoquer à tout moment depuis GitHub.</p>
+        <code class="inl">api.github.com</code>. Tu peux le révoquer à tout moment depuis GitHub.
+        Les messages envoyés partent dans <code class="inl">inbox/</code> du dépôt ; pour arriver dans le terminal de Codex,
+        le relais <code class="inl">relay/inbox-relay.py</code> doit tourner sur la machine qui héberge Codex.</p>
     </div>
   </section>
 
@@ -326,6 +367,20 @@
       <button id="refresh" class="btn sm" type="button">⟳ Rafraîchir</button>
       <button id="logout" class="btn sm ghost" type="button">Token</button>
     </div>
+
+    <div class="composer" id="composer">
+      <div class="attaches hidden" id="attaches"></div>
+      <div class="composer-row">
+        <label class="cbtn" for="fileImg" title="Ajouter des images" aria-label="Ajouter des images">📷</label>
+        <label class="cbtn" for="fileVid" title="Ajouter une vidéo" aria-label="Ajouter une vidéo">🎬</label>
+        <textarea id="input" rows="1" placeholder="Écrire à Codex…" enterkeyhint="send" autocomplete="off"></textarea>
+        <button class="send" id="send" type="button" aria-label="Envoyer" disabled>➤</button>
+        <input class="vhidden" id="fileImg" type="file" accept="image/*" multiple>
+        <input class="vhidden" id="fileVid" type="file" accept="video/*" multiple>
+      </div>
+      <div class="composer-note" id="cnote"></div>
+    </div>
+
     <div class="foot" id="foot">poll 10 s · ETag 304 = pas de quota · code et commandes repliés</div>
   </section>
 
@@ -340,6 +395,12 @@
   var API = 'https://api.github.com/repos/' + REPO + '/contents/' + FILE + '?ref=main';
   var LS_TOKEN = 'codexlive.token';
   var LS_FONT = 'codexlive.font';
+  var LS_SENT = 'codexlive.sent';
+  var INBOX = 'inbox';
+  var ACK_DIR = 'inbox/ack';
+  var MAX_FILES = 6;
+  var MAX_VID = 25 * 1024 * 1024;
+  var MAX_IMG_SIDE = 1600;
 
   var $ = function (id) { return document.getElementById(id); };
   var state = {
@@ -360,7 +421,19 @@
     tick: null,
     first: true,
     font: 14,
-    lastBody: null
+    lastBody: null,
+    canWrite: null,      // null = inconnu · true/false = permissions.push du jeton
+    sending: false,
+    attach: [],          // pièces jointes en cours de composition
+    sent: [],            // messages envoyés (locaux + lus dans inbox/)
+    mediaURL: {},        // chemin dépôt → URL blob locale
+    inboxSeen: {},       // noms de fichiers msg-*.json déjà chargés
+    mediaPending: {},    // chemins dont le téléchargement est en cours
+    inboxBusy: false,
+    inboxTimer: null,
+    localDirty: false,
+    lastInfo: null,
+    lastParsed: null
   };
 
   /* ===== Utilitaires ===== */
@@ -643,6 +716,7 @@
       }
     }
     if (!any) h += '<div class="sysline">(contenu illisible pour l’instant)</div>';
+    h += localHtml(d);
     h += '<div class="msgrow asst typing" id="typing"><div class="avatar">CX</div>' +
          '<div class="bubble asst"><span class="dots"><i></i><i></i><i></i></span>Codex travaille…</div></div>';
     return h;
@@ -650,6 +724,7 @@
   function render(info) {
     var body = info.body || '';
     var d = parseChat(body);
+    state.lastInfo = info; state.lastParsed = d;
     // en-tête : modèle / session / tokens / hôte
     $('cModel').textContent = d.meta.model || '—';
     $('cSession').textContent = d.meta.sessionId ? '#' + d.meta.sessionId.slice(0, 8) : '—';
@@ -659,9 +734,10 @@
     $('chipSession').classList.toggle('hidden', !d.meta.sessionId);
     $('chipTokens').classList.toggle('hidden', !d.tokens);
     $('chipHost').classList.toggle('hidden', !info.host);
-    $('foot').textContent = 'poll ' + state.pollSec + ' s · maj ~' + Math.round(cadenceSec()) + ' s · code et commandes repliés';
+    $('foot').textContent = 'poll ' + state.pollSec + ' s · maj ~' + Math.round(cadenceSec()) + ' s · envoi → inbox/ · code replié';
 
-    if (state.lastBody === body && $('chat').innerHTML) { return; } // rien de neuf → ne pas reconstruire (garde les blocs ouverts)
+    if (!state.localDirty && state.lastBody === body && $('chat').innerHTML) { return; } // rien de neuf → ne pas reconstruire (garde les blocs ouverts)
+    state.localDirty = false;
     state.lastBody = body;
     var chat = $('chat');
     // mémoriser l'état : blocs ouverts + position de défilement
@@ -670,6 +746,7 @@
     for (var i = 0; i < prevDet.length; i++) if (prevDet[i].open) openMap[i] = 1;
     var prevTop = chat.scrollTop, prevH = chat.scrollHeight;
     chat.innerHTML = chatHtml(info, d);
+    hydrateMedia();
     var nowDet = chat.querySelectorAll('details');
     for (var k in openMap) if (nowDet[k]) nowDet[k].open = true;
     if (state.autoScroll) {
@@ -692,6 +769,396 @@
     b.textContent = msg;
     b.classList.toggle('bad', !!bad);
     b.classList.remove('hidden');
+  }
+
+  /* ===== Envoi : composeur → inbox/ du dépôt (Git Data API) ===== */
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' o';
+    if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' Ko';
+    return (n / 1048576).toFixed(1) + ' Mo';
+  }
+  function b64FromBytes(bytes) {
+    var s = '', ch = 0x8000;
+    for (var i = 0; i < bytes.length; i += ch) s += String.fromCharCode.apply(null, bytes.subarray(i, i + ch));
+    return btoa(s);
+  }
+  function b64Utf8(str) { return b64FromBytes(new TextEncoder().encode(str)); }
+  function blobToB64(blob) { return blob.arrayBuffer().then(function (b) { return b64FromBytes(new Uint8Array(b)); }); }
+
+  function ghJson(method, path, body) {
+    var h = { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + state.token };
+    if (body !== undefined) h['Content-Type'] = 'application/json';
+    return fetch('https://api.github.com/repos/' + REPO + path, {
+      method: method, headers: h, cache: 'no-store',
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (res.ok) return j;
+        var detail = j && j.message ? ' (' + j.message + ')' : '';
+        var msg;
+        if (res.status === 401) msg = 'jeton refusé (401)' + detail;
+        else if (res.status === 403) msg = 'accès refusé (403) : le jeton doit avoir Contents: Read and write sur codex-live' + detail;
+        else if (res.status === 404) msg = 'introuvable (404)' + detail;
+        else if (res.status === 422) msg = 'conflit (422)' + detail;
+        else msg = 'GitHub HTTP ' + res.status + detail;
+        var err = new Error(msg); err.status = res.status; throw err;
+      });
+    });
+  }
+  function ghRaw(path) {
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path + '?ref=main', {
+      headers: { 'Accept': 'application/vnd.github.raw+json', 'Authorization': 'Bearer ' + state.token }, cache: 'no-store'
+    }).then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res; });
+  }
+  function ghListDir(path) {
+    return fetch('https://api.github.com/repos/' + REPO + '/contents/' + path + '?ref=main', {
+      headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + state.token }, cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json().then(function (j) { return Array.isArray(j) ? j : []; });
+    });
+  }
+  // Un seul commit pour tous les fichiers (blobs → tree → commit → ref), avec réessais si un autre écrivain pousse entre-temps.
+  function ghCommitFiles(files, message) {
+    var blobs = [];
+    var p = Promise.resolve();
+    files.forEach(function (f) {
+      p = p.then(function () {
+        return ghJson('POST', '/git/blobs', { content: f.b64, encoding: 'base64' }).then(function (b) {
+          blobs.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha });
+        });
+      });
+    });
+    return p.then(function () {
+      var attempt = 0;
+      function step() {
+        attempt++;
+        return ghJson('GET', '/git/ref/heads/main').then(function (ref) {
+          var head = ref.object.sha;
+          return ghJson('GET', '/git/commits/' + head).then(function (cm) {
+            return ghJson('POST', '/git/trees', { base_tree: cm.tree.sha, tree: blobs }).then(function (tr) {
+              return ghJson('POST', '/git/commits', { message: message, tree: tr.sha, parents: [head] }).then(function (nc) {
+                return fetch('https://api.github.com/repos/' + REPO + '/git/refs/heads/main', {
+                  method: 'PATCH',
+                  headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + state.token, 'Content-Type': 'application/json' },
+                  cache: 'no-store',
+                  body: JSON.stringify({ sha: nc.sha, force: false })
+                }).then(function (res) {
+                  if (res.ok) return nc.sha;
+                  if ((res.status === 422 || res.status === 409) && attempt < 6) {
+                    return new Promise(function (r) { setTimeout(r, 250 + attempt * 350); }).then(step);
+                  }
+                  throw new Error('mise à jour de la branche refusée (HTTP ' + res.status + ')');
+                });
+              });
+            });
+          });
+        });
+      }
+      return step();
+    });
+  }
+
+  function checkPerm() {
+    return ghJson('GET', '').then(function (j) {
+      state.canWrite = !!(j && j.permissions && j.permissions.push);
+    }).catch(function () { state.canWrite = null; }).then(function () { paintComposer(); updateSendBtn(); });
+  }
+  function paintComposer() {
+    var n = $('cnote');
+    if (state.demo) { n.className = 'composer-note'; n.textContent = 'démo : envoi simulé (aucun envoi réel)'; return; }
+    if (state.canWrite === false) {
+      n.className = 'composer-note warn';
+      n.textContent = 'Jeton en lecture seule : envoi désactivé (il faut Contents: Read and write sur codex-live).';
+    } else {
+      n.className = 'composer-note';
+      n.textContent = 'envoi → inbox/ du dépôt codex-live · relais requis sur la machine de Codex';
+    }
+  }
+  function composerMsg(text, cls) {
+    var n = $('cnote');
+    if (!text) { paintComposer(); return; }
+    n.className = 'composer-note' + (cls ? ' ' + cls : '');
+    n.textContent = text;
+  }
+  function updateSendBtn() {
+    var has = $('input').value.trim().length > 0 || state.attach.length > 0;
+    $('send').disabled = !!state.sending || !has || state.canWrite === false;
+  }
+  function autoGrow() {
+    var el = $('input');
+    el.style.height = 'auto';
+    el.style.height = Math.min(112, el.scrollHeight) + 'px';
+  }
+
+  /* --- pièces jointes --- */
+  function loadImgEl(url) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = function () { rej(new Error('image illisible')); };
+      im.src = url;
+    });
+  }
+  function canvasBlob(cv, type, q) {
+    return new Promise(function (res) { cv.toBlob(function (b) { res(b); }, type, q); });
+  }
+  function prepImage(f) {
+    var url = URL.createObjectURL(f);
+    return loadImgEl(url).then(function (im) {
+      var w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+      var gif = f.type === 'image/gif';
+      var scale = w && h ? Math.min(1, MAX_IMG_SIDE / Math.max(w, h)) : 1;
+      if ((gif && f.size <= 2.5 * 1024 * 1024) || (f.size <= 700 * 1024 && scale === 1)) {
+        return { id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), kind: 'image', name: f.name || 'image', type: f.type || 'image/jpeg', size: f.size, blob: f, url: url };
+      }
+      var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+      var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      var cx = cv.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, cw, ch); cx.drawImage(im, 0, 0, cw, ch);
+      return canvasBlob(cv, 'image/jpeg', 0.82).then(function (b) {
+        URL.revokeObjectURL(url);
+        if (!b) throw new Error('compression impossible');
+        return { id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), kind: 'image', name: (f.name || 'image').replace(/\.[a-z0-9]+$/i, '') + '.jpg', type: 'image/jpeg', size: b.size, blob: b, url: URL.createObjectURL(b) };
+      });
+    });
+  }
+  function addAttachments(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    var err = null;
+    files.forEach(function (f) {
+      if (state.attach.length >= MAX_FILES) { err = 'Maximum ' + MAX_FILES + ' pièces jointes par message.'; return; }
+      var isImg = /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|heic|heif|bmp)$/i.test(f.name || '');
+      var isVid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || '');
+      if (isImg) {
+        prepImage(f).then(function (a) {
+          state.attach.push(a); renderAttaches(); updateSendBtn();
+        }).catch(function () { composerMsg('Image illisible : ' + (f.name || 'image'), 'bad'); });
+      } else if (isVid) {
+        if (f.size > MAX_VID) { err = 'Vidéo trop lourde (' + fmtBytes(f.size) + ', max ' + fmtBytes(MAX_VID) + ') : ' + (f.name || 'vidéo'); return; }
+        state.attach.push({ id: 'a' + Date.now() + Math.random().toString(36).slice(2, 6), kind: 'video', name: f.name || 'video', type: f.type || 'video/mp4', size: f.size, blob: f, url: URL.createObjectURL(f) });
+      } else {
+        err = 'Type non accepté (image ou vidéo seulement) : ' + (f.name || f.type);
+      }
+    });
+    renderAttaches(); updateSendBtn();
+    if (err) composerMsg(err, 'bad');
+  }
+  function renderAttaches() {
+    var box = $('attaches');
+    if (!state.attach.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    var h = '';
+    state.attach.forEach(function (a, i) {
+      h += '<div class="att">' + (a.kind === 'image'
+        ? '<img src="' + a.url + '" alt="">'
+        : '<video src="' + a.url + '" muted playsinline preload="metadata"></video>') +
+        '<div><div class="nm">' + esc(a.name) + '</div><div class="sz">' + (a.kind === 'image' ? 'image' : 'vidéo') + ' · ' + fmtBytes(a.size) + '</div></div>' +
+        '<button class="rm" type="button" data-i="' + i + '" aria-label="Retirer">✕</button></div>';
+    });
+    box.innerHTML = h;
+  }
+  function extOf(name, type, kind) {
+    var m = /\.([a-z0-9]{2,5})$/i.exec(name || '');
+    if (m) return m[1].toLowerCase();
+    if (kind === 'image') return type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : type === 'image/gif' ? 'gif' : 'jpg';
+    return type === 'video/quicktime' ? 'mov' : type === 'video/webm' ? 'webm' : 'mp4';
+  }
+
+  /* --- rendu des messages envoyés --- */
+  function normTxt(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function seenInTranscript(s, d) {
+    var t = normTxt(s.text);
+    if (!d || !d.turns || t.length < 6) return false;
+    for (var i = 0; i < d.turns.length; i++) {
+      var p = normTxt(d.turns[i].prompt);
+      if (p && (p === t || p.indexOf(t) >= 0)) return true;
+    }
+    return false;
+  }
+  function mediaHtml(media) {
+    if (!media || !media.length) return '';
+    var h = '<div class="medias">';
+    media.forEach(function (m) {
+      var url = state.mediaURL[m.path];
+      var isVid = (m.type && /^video\//.test(m.type)) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(m.name || m.path || '');
+      if (url) {
+        h += isVid ? '<video src="' + url + '" controls playsinline preload="metadata"></video>' : '<img src="' + url + '" alt="">';
+      } else {
+        h += '<div class="mload" data-mpath="' + esc(m.path) + '">' + (isVid ? '🎬' : '🖼') + ' ' + esc(m.name || 'média') + '</div>';
+      }
+    });
+    return h + '</div>';
+  }
+  function sendMeta(s) {
+    if (s.status === 'sending') return '⏳ envoi…';
+    if (s.status === 'acked') return '✓✓ reçu par le relais Codex';
+    if (s.status === 'demo') return 'démo · envoi simulé (non envoyé)';
+    if (s.status === 'failed') return '✗ échec · ' + esc(s.error || 'erreur');
+    return '✓ déposé dans inbox';
+  }
+  function localHtml(d) {
+    var h = '';
+    for (var i = 0; i < state.sent.length; i++) {
+      var s = state.sent[i];
+      if (!!s.demo !== !!state.demo) continue;     // démo et réel ne se mélangent pas
+      if (seenInTranscript(s, d)) continue;          // déjà visible dans le fil Codex
+      var cls = s.status === 'acked' || s.status === 'sent' ? 'ok' : s.status === 'failed' ? 'ko' : 'wait';
+      h += '<div class="msgrow user"><div class="bubble user local">' + mdInline(s.text || '') + mediaHtml(s.media) + '</div></div>' +
+           '<div class="user-meta ' + cls + '">' + sendMeta(s) + '</div>';
+    }
+    return h;
+  }
+  function mediaEl(isVid, url) {
+    var m = document.createElement(isVid ? 'video' : 'img');
+    m.src = url; m.alt = '';
+    if (isVid) { m.controls = true; m.playsInline = true; m.preload = 'metadata'; }
+    return m;
+  }
+  function hydrateMedia() {
+    var els = $('chat').querySelectorAll('.mload[data-mpath]');
+    for (var i = 0; i < els.length; i++) {
+      (function (el) {
+        var p = el.getAttribute('data-mpath');
+        if (!p || state.mediaURL[p] || state.mediaPending[p]) return;
+        state.mediaPending[p] = true;
+        ghRaw(p).then(function (res) { return res.blob(); }).then(function (blob) {
+          var url = URL.createObjectURL(blob);
+          state.mediaURL[p] = url;
+          delete state.mediaPending[p];
+          var isVid = /^video\//.test(blob.type || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test(p);
+          var todo = $('chat').querySelectorAll('.mload[data-mpath=' + JSON.stringify(p) + ']');
+          for (var k = 0; k < todo.length; k++) {
+            if (todo[k].parentNode) todo[k].parentNode.replaceChild(mediaEl(isVid, url), todo[k]);
+          }
+        }).catch(function () { delete state.mediaPending[p]; });
+      })(els[i]);
+    }
+  }
+  function rerenderChat() {
+    if (!state.lastInfo) return;
+    state.lastBody = null;
+    render(state.lastInfo);
+  }
+
+  /* --- persistance locale + sync inbox/ack --- */
+  function saveSent() {
+    try {
+      var arr = [];
+      state.sent.forEach(function (s) {
+        if (s.demo) return;
+        arr.push({ id: s.id, ts: s.ts, text: s.text, media: (s.media || []).map(function (m) { return { name: m.name, type: m.type, size: m.size, path: m.path, kind: m.kind }; }), status: s.status === 'sending' ? 'sent' : s.status, error: s.error || '' });
+      });
+      localStorage.setItem(LS_SENT, JSON.stringify(arr.slice(-60)));
+    } catch (e) {}
+  }
+  function loadSent() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(LS_SENT) || '[]');
+      if (Array.isArray(arr)) arr.forEach(function (s) { if (s && s.id) state.sent.push(s); });
+    } catch (e) {}
+    state.sent.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+  }
+  function mergeInboxMsg(m) {
+    if (!m || !m.id) return false;
+    var ex = null;
+    for (var i = 0; i < state.sent.length; i++) if (state.sent[i].id === m.id) ex = state.sent[i];
+    if (ex) { if (ex.status === 'sending') ex.status = 'sent'; return false; }
+    state.sent.push({ id: m.id, ts: (Date.parse(m.ts) || Date.now()), text: m.text || '', media: m.media || [], status: 'sent' });
+    state.sent.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    return true;
+  }
+  function syncInbox(force) {
+    if (state.demo || !state.token || state.inboxBusy) return Promise.resolve();
+    if (state.paused && !force) return Promise.resolve();
+    state.inboxBusy = true;
+    var changed = false;
+    return ghListDir(INBOX).then(function (items) {
+      var names = [];
+      items.forEach(function (it) { if (it.type === 'file' && /^msg-.*\.json$/.test(it.name)) names.push(it.name); });
+      var p = Promise.resolve();
+      names.forEach(function (n) {
+        if (state.inboxSeen[n]) return;
+        p = p.then(function () {
+          return ghRaw(INBOX + '/' + n).then(function (res) { return res.text(); }).then(function (t) {
+            state.inboxSeen[n] = 1;
+            if (mergeInboxMsg(JSON.parse(t))) changed = true;
+          }).catch(function () {});
+        });
+      });
+      return p.then(function () { return ghListDir(ACK_DIR).catch(function () { return []; }); });
+    }).then(function (acks) {
+      var set = {};
+      (acks || []).forEach(function (it) { set[String(it.name).replace(/\.json$/, '')] = 1; });
+      state.sent.forEach(function (s) {
+        if (set[s.id] && s.status !== 'acked') { s.status = 'acked'; changed = true; }
+      });
+      state.inboxBusy = false;
+      if (changed) { saveSent(); state.localDirty = true; rerenderChat(); }
+    }).catch(function () { state.inboxBusy = false; });
+  }
+  function startInboxTimer() {
+    if (state.inboxTimer) clearInterval(state.inboxTimer);
+    state.inboxTimer = setInterval(function () { syncInbox(false); }, 20000);
+  }
+
+  /* --- envoi --- */
+  function doSend() {
+    if (state.sending) return;
+    var text = $('input').value.replace(/\s+$/, '');
+    if (!text.trim() && !state.attach.length) return;
+    if (state.demo) { demoEnqueue(text); return; }
+    if (state.canWrite === false) { composerMsg('Jeton en lecture seule : impossible d’envoyer.', 'bad'); return; }
+    state.sending = true; updateSendBtn(); composerMsg('');
+    var ts = Date.now();
+    var id = 'msg-' + ts + '-' + Math.random().toString(36).slice(2, 6);
+    var atts = state.attach.slice();
+    var media = atts.map(function (a, i) {
+      return { name: a.name, type: a.type, size: a.size, path: INBOX + '/media/' + id + '-' + i + '.' + extOf(a.name, a.type, a.kind), kind: a.kind };
+    });
+    media.forEach(function (m, i) { state.mediaURL[m.path] = atts[i].url; });
+    var rec = { id: id, ts: ts, text: text, media: media, status: 'sending' };
+    state.sent.push(rec);
+    state.sent.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    state.localDirty = true; rerenderChat();
+    $('input').value = ''; autoGrow(); state.attach = []; renderAttaches(); updateSendBtn();
+    var files = [];
+    var chain = Promise.resolve();
+    atts.forEach(function (a, i) {
+      chain = chain.then(function () {
+        return blobToB64(a.blob).then(function (b64) { files.push({ path: media[i].path, b64: b64 }); });
+      });
+    });
+    var payload = { id: id, ts: new Date(ts).toISOString(), from: 'ui', text: text,
+      media: media.map(function (m) { return { name: m.name, type: m.type, size: m.size, path: m.path, kind: m.kind }; }) };
+    files.push({ path: INBOX + '/' + id + '.json', b64: b64Utf8(JSON.stringify(payload, null, 1)) });
+    var label = text.trim() ? text.trim().slice(0, 72).replace(/\s+/g, ' ') : (atts[0] ? atts[0].name : id);
+    chain.then(function () { return ghCommitFiles(files, 'inbox: ' + label + ' (' + id + ')'); }).then(function (sha) {
+      rec.status = 'sent'; rec.sha = sha;
+      state.sending = false;
+      saveSent(); state.localDirty = true; rerenderChat(); updateSendBtn();
+      syncInbox(true);
+    }).catch(function (err) {
+      rec.status = 'failed'; rec.error = (err && err.message) || 'erreur réseau';
+      state.sending = false;
+      if (!$('input').value.trim() && !state.attach.length) {   // remettre dans le composeur pour réessayer
+        $('input').value = text; state.attach = atts; renderAttaches(); autoGrow();
+      }
+      saveSent(); state.localDirty = true; rerenderChat(); updateSendBtn();
+      composerMsg('Échec de l’envoi : ' + rec.error, 'bad');
+    });
+  }
+  function demoEnqueue(text) {
+    var atts = state.attach.slice();
+    var ts = Date.now();
+    var rec = { id: 'demo-' + ts, ts: ts, text: text, status: 'sending', demo: true,
+      media: atts.map(function (a) { var p = 'demo/' + a.id; state.mediaURL[p] = a.url; return { name: a.name, type: a.type, size: a.size, kind: a.kind, path: p }; }) };
+    state.sent.push(rec); state.localDirty = true; rerenderChat();
+    $('input').value = ''; autoGrow(); state.attach = []; renderAttaches(); updateSendBtn();
+    setTimeout(function () { rec.status = 'demo'; state.localDirty = true; rerenderChat(); }, 700);
   }
 
   /* ===== Fraîcheur ===== */
@@ -818,7 +1285,7 @@
     state.etag = null; state.hasData = false; state.first = true;
     state.prevMajMs = null; state.cadence = null; state.intervalHint = null; state.pollSec = 3;
     state.lastOkLocal = 0; state.ageAtFetch = 0; state.autoScroll = true;
-    state.lastBody = null;
+    state.lastBody = null; state.lastInfo = null; state.lastParsed = null; state.localDirty = true;
     $('chat').innerHTML = '';
   }
   function connect() {
@@ -834,6 +1301,7 @@
       $('connect').textContent = 'Connecter';
       localStorage.setItem(LS_TOKEN, tok);
       show('live');
+      checkPerm(); syncInbox(true); startInboxTimer(); paintComposer(); updateSendBtn();
       restartTimer();
       startTicker();
       paintFreshness();
@@ -851,6 +1319,7 @@
     show('live');
     fetchOnce(true).then(function () {
       localStorage.setItem(LS_TOKEN, tok);
+      checkPerm(); syncInbox(true); startInboxTimer(); paintComposer(); updateSendBtn();
       restartTimer(); startTicker(); paintFreshness();
     }).catch(function (err) {
       localStorage.removeItem(LS_TOKEN);
@@ -908,6 +1377,8 @@
     localStorage.removeItem(LS_TOKEN);
     state.token = '';
     show('live');
+    if (state.inboxTimer) clearInterval(state.inboxTimer);
+    state.canWrite = null; paintComposer(); updateSendBtn();
     banner('Mode démonstration : contenu factice. Bouton « Token » pour connecter ton vrai dépôt.', false);
     render(parseStatus(demoMd()));
     paintFreshness();
@@ -947,12 +1418,33 @@
   $('logout').addEventListener('click', function () {
     if (state.timer) clearInterval(state.timer);
     if (state.tick) clearInterval(state.tick);
+    if (state.inboxTimer) clearInterval(state.inboxTimer);
+    state.inboxSeen = {}; state.inboxBusy = false; state.canWrite = null;
     localStorage.removeItem(LS_TOKEN);
     state.token = ''; state.demo = false; state.paused = false;
     resetStreamState();
     $('pause').textContent = '⏸ Pause';
     banner('');
     show('setup');
+  });
+
+  /* ===== Composeur : événements ===== */
+  $('send').addEventListener('click', doSend);
+  $('input').addEventListener('input', function () { autoGrow(); updateSendBtn(); });
+  $('input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); }
+  });
+  $('fileImg').addEventListener('change', function (e) { addAttachments(e.target.files); e.target.value = ''; });
+  $('fileVid').addEventListener('change', function (e) { addAttachments(e.target.files); e.target.value = ''; });
+  $('attaches').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button.rm') : null;
+    if (!b) return;
+    var i = parseInt(b.getAttribute('data-i'), 10);
+    if (i >= 0 && i < state.attach.length) {
+      var a = state.attach[i];
+      if (a && a.url && a.kind !== 'image') { try { URL.revokeObjectURL(a.url); } catch (err) {} }
+      state.attach.splice(i, 1); renderAttaches(); updateSendBtn();
+    }
   });
   $('chat').addEventListener('scroll', function () {
     var c = $('chat');
@@ -971,6 +1463,7 @@
   var savedFont = parseInt(localStorage.getItem(LS_FONT) || '', 10);
   if (savedFont >= 11 && savedFont <= 19) { state.font = savedFont; }
   $('chat').style.fontSize = state.font + 'px';
+  loadSent(); paintComposer(); updateSendBtn();
   var savedTok = localStorage.getItem(LS_TOKEN);
   if (savedTok) enterLive(savedTok);
   else show('setup');
