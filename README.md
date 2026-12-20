@@ -1,6 +1,6 @@
 # codex-live-ui
 
-Interface web pour lire en direct `status.md` du dépôt privé [`codex-live`](https://github.com/thierryzhou973-hue/codex-live).
+Interface web **vue chat** pour lire en direct `status.md` du dépôt privé [`codex-live`](https://github.com/thierryzhou973-hue/codex-live).
 Un seul fichier : `index.html` (HTML + CSS + JS inline, aucune dépendance, aucun build).
 
 ## Accès
@@ -18,16 +18,15 @@ Il n'est jamais stocké dans ce dépôt.
 
 ## Ce que fait l'interface
 
-- Pastille de fraîcheur (« en direct · il y a N s », ralenti, gelé, pause) + âge de `maj`.
-- Chips `maj` / `hôte` / `cible` / `lignes`, terminal sombre à défilement interne, auto-scroll
-  avec bouton « ↓ aller en bas ».
-- Barre : Pause, A− / A+, Rafraîchir, Token (déconnexion).
+- **Vue chat** : le capture TUI de Codex est relu comme une conversation — bulle utilisateur (prompt,
+  compteur de relances auto), bulle Codex avec les avancements `**…**`, la prose de l'agent, et des
+  blocs **repliés** « Terminal » (commande + sortie, cliquables) et « Code » (N lignes).
+- Chips : modèle, session, tokens ; pastille de fraîcheur (« en direct · il y a N s », ralenti, gelé).
+- Barre : Pause, A− / A+, Rafraîchir, Token (déconnexion) ; indicateur « Codex travaille… ».
 - Lecture via l'API GitHub Contents avec `ETag` (un 304 ne consomme pas de quota).
-- Gère les deux formats de `status.md` : `codex-live.py` (`- **maj** : … (rafraîchi toutes les 3 s)`,
-  ```` ````text ````) et `# CODEX LIVE` / `maj: … EST` / ```` ``` ```` ; cadence détectée seule
-  (poll 3 s si annoncée à 3 s, sinon 10 s).
-- Masquage défensif côté navigateur (`ghp_…`, `github_pat_…`, `sk-…`, `Bearer …` → `***`) et
-  contenu échappé avant affichage.
+- Gère les deux formats de `status.md` (`codex-live.py` et `# CODEX LIVE` / `maj: … EST`) ; cadence
+  détectée seule (poll 3 s si annoncée à 3 s, sinon 10 s).
+- Masquage défensif côté navigateur (`ghp_…`, `github_pat_…`, `sk-…`, `Bearer …` → `***`), contenu échappé.
 
 ## Mise à jour
 

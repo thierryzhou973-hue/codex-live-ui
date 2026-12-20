@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070d">
-<title>codex-live — terminal en direct</title>
+<title>codex-live — chat en direct</title>
 <style>
   :root {
     --bg: #05070d;
@@ -146,8 +146,8 @@
   .err { margin-top: 12px; color: var(--red); font-size: 13px; line-height: 1.45; }
   .note { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); line-height: 1.55; }
 
-  /* ===== Vue live ===== */
-  #live { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+  /* ===== Vue chat ===== */
+  #live { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
     font-family: var(--mono); font-size: 11px; color: #9db9c6;
@@ -155,39 +155,91 @@
     padding: 4px 8px; border-radius: 8px; white-space: nowrap;
   }
   .chip b { color: var(--accent); font-weight: 700; }
-  .term-card {
-    flex: 1; min-height: 0; display: flex; flex-direction: column;
-    border: 1px solid var(--line); border-radius: 16px;
-    background: var(--panel); overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-    transition: border-color 0.6s, box-shadow 0.6s;
+  .chat-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  #chat {
+    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 6px 2px 16px;
+    display: flex; flex-direction: column; gap: 10px;
+    font-size: 14px; line-height: 1.5;
   }
-  .term-card.flash { border-color: rgba(159, 245, 232, 0.6); box-shadow: 0 0 0 1px rgba(159, 245, 232, 0.25), 0 20px 60px rgba(0, 0, 0, 0.45); }
-  .term-bar {
-    display: flex; align-items: center; gap: 8px;
-    padding: 9px 12px; background: var(--bar);
-    border-bottom: 1px solid var(--line-soft);
-    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  .sysline {
+    align-self: center; text-align: center;
+    font-family: var(--mono); font-size: 0.72em; color: #5f788c;
+    padding: 2px 10px; line-height: 1.55; overflow-wrap: anywhere;
   }
-  .tl { display: inline-flex; gap: 5px; }
-  .tl i { width: 9px; height: 9px; border-radius: 50%; display: block; background: #24384a; }
-  .tl i:nth-child(1) { background: #ff5f57; opacity: 0.75; }
-  .tl i:nth-child(2) { background: #febc2e; opacity: 0.75; }
-  .tl i:nth-child(3) { background: #28c840; opacity: 0.75; }
-  .term-bar .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .term-body { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; -webkit-overflow-scrolling: touch; }
-  #screen {
-    margin: 0;
-    font-family: var(--mono); font-size: 13px; line-height: 1.55;
-    color: var(--term); white-space: pre-wrap; word-break: break-word; tab-size: 2;
+  .msgrow { display: flex; align-items: flex-end; gap: 8px; }
+  .msgrow.user { justify-content: flex-end; }
+  .msgrow.asst { justify-content: flex-start; align-items: flex-start; }
+  .avatar {
+    width: 26px; height: 26px; border-radius: 9px; flex: none;
+    display: grid; place-items: center; margin-top: 2px;
+    font: 800 10px var(--mono); color: #04121a; letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #9ff5e8, #46f0a8);
   }
-  #screen .caret { display: inline-block; width: 7px; height: 14px; background: var(--accent); vertical-align: -2px; margin-left: 2px; animation: blink 1.1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
+  .bubble {
+    max-width: 86%; border-radius: 18px; padding: 10px 13px;
+    overflow-wrap: anywhere; word-break: break-word;
+  }
+  .bubble.user {
+    background: linear-gradient(135deg, #9ff5e8, #74e6d4);
+    color: #04121a; border-bottom-right-radius: 6px;
+    font-weight: 600; white-space: pre-wrap;
+  }
+  .bubble.asst {
+    background: #0c1626; border: 1px solid var(--line);
+    border-top-left-radius: 6px;
+  }
+  .user-meta { align-self: flex-end; margin-top: -6px; font-family: var(--mono); font-size: 0.7em; color: var(--muted); text-align: right; }
+  .who { font-family: var(--mono); font-size: 0.72em; color: var(--muted); margin-bottom: 4px; }
+  .who b { color: var(--accent); font-weight: 700; }
+  .note-line {
+    margin: 6px 0 4px; font-weight: 700; font-size: 0.95em; color: #eafff9;
+    display: flex; gap: 6px; align-items: baseline;
+  }
+  .note-line::before { content: '✦'; color: var(--accent); font-weight: 400; flex: none; }
+  .txt { margin: 6px 0; white-space: pre-wrap; }
+  .txt strong, .bubble strong { font-weight: 700; color: #ffffff; }
+  .bubble code, .txt code {
+    font-family: var(--mono); font-size: 0.86em;
+    background: rgba(159, 245, 232, 0.09); padding: 1px 4px; border-radius: 5px;
+  }
+  details.act {
+    margin: 6px 0; border: 1px solid var(--line-soft); border-radius: 12px;
+    background: rgba(159, 245, 232, 0.035); overflow: hidden;
+  }
+  details.act > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; gap: 7px;
+    padding: 7px 10px; font-family: var(--mono); font-size: 0.78em; color: #a9c6d4;
+    user-select: none; touch-action: manipulation;
+  }
+  details.act > summary::-webkit-details-marker { display: none; }
+  details.act .ico { color: var(--accent); flex: none; }
+  details.act .lbl { font-weight: 700; color: #d5edf5; flex: none; }
+  details.act .sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  details.act .ok { color: var(--green); flex: none; white-space: nowrap; }
+  details.act .ok.ko { color: var(--red); }
+  details.act .chev { color: var(--muted); flex: none; transition: transform 0.15s; }
+  details.act[open] .chev { transform: rotate(90deg); }
+  details.act[open] { border-color: var(--line); }
+  .act-body { border-top: 1px solid var(--line-soft); padding: 8px 10px 9px; }
+  .cmd { display: block; margin: 0 0 8px; font-family: var(--mono); font-size: 0.74em; line-height: 1.5;
+    color: #9fd8ff; white-space: pre-wrap; word-break: break-all; }
+  pre.out {
+    margin: 0; max-height: 300px; overflow: auto; -webkit-overflow-scrolling: touch;
+    font-family: var(--mono); font-size: 0.74em; line-height: 1.5; color: #b9d4de;
+    white-space: pre; tab-size: 2;
+  }
+  .typing .bubble { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85em; padding: 8px 12px; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: block; animation: blink 1.2s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.2s; }
+  .dots i:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
   #jump {
-    position: sticky; bottom: 4px; display: block; margin: 6px auto 0;
-    border: 0; border-radius: 999px; padding: 7px 14px;
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    border: 0; border-radius: 999px; padding: 8px 15px;
     background: var(--accent); color: #05121a; font: 800 12px var(--sans);
-    cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); white-space: nowrap;
   }
   #banner {
     border: 1px solid rgba(255, 179, 71, 0.45); background: rgba(255, 179, 71, 0.1);
@@ -204,8 +256,8 @@
   .foot { text-align: center; font-family: var(--mono); font-size: 10.5px; color: #4f6577; padding: 2px 0 4px; }
 
   @media (min-width: 760px) {
-    #screen { font-size: 13.5px; }
-    .term-body { padding: 14px 18px 16px; }
+    .bubble { max-width: min(78%, 680px); }
+    #chat { padding: 8px 4px 18px; }
   }
 </style>
 </head>
@@ -222,11 +274,12 @@
   <!-- ===== Vue : connexion ===== -->
   <section id="setup">
     <div class="card">
-      <p class="kicker">MIROIR DU TERMINAL · REFRESH 3 S</p>
-      <h1>Voir ton terminal Codex en direct</h1>
-      <p class="lede">Cette page lit le fichier <code class="inl">status.md</code> de ton dépôt privé
-        <code class="inl">thierryzhou973-hue/codex-live</code> toutes les 3 secondes. Le dépôt étant privé,
-        il faut coller une fois un jeton GitHub en lecture seule.</p>
+      <p class="kicker">VUE CHAT · CODEX EN DIRECT</p>
+      <h1>Suivre Codex comme un chat, en direct</h1>
+      <p class="lede">Cette page lit <code class="inl">status.md</code> du dépôt privé
+        <code class="inl">thierryzhou973-hue/codex-live</code> et l’affiche comme une conversation :
+        message utilisateur, réponses et avancements de Codex — le code et les commandes restent repliés.
+        Le dépôt étant privé, il faut coller une fois un jeton GitHub en lecture seule.</p>
 
       <ol class="steps">
         <li>Ouvre GitHub → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
@@ -250,26 +303,20 @@
     </div>
   </section>
 
-  <!-- ===== Vue : live ===== -->
+  <!-- ===== Vue : chat ===== -->
   <section id="live" class="hidden">
     <div class="chips" id="chips">
-      <span class="chip">maj <b id="cMaj">—</b></span>
-      <span class="chip" id="chipHost">hôte <b id="cHost">—</b></span>
-      <span class="chip" id="chipTarget">cible <b id="cTarget">—</b></span>
-      <span class="chip">lignes <b id="cLines">0</b></span>
+      <span class="chip hidden" id="chipModel">modèle <b id="cModel">—</b></span>
+      <span class="chip hidden" id="chipSession">session <b id="cSession">—</b></span>
+      <span class="chip hidden" id="chipTokens">tokens <b id="cTokens">—</b></span>
+      <span class="chip hidden" id="chipHost">hôte <b id="cHost">—</b></span>
     </div>
 
     <div id="banner" class="hidden"></div>
 
-    <div class="term-card" id="termCard">
-      <div class="term-bar">
-        <span class="tl"><i></i><i></i><i></i></span>
-        <span class="path" id="termPath">thierryzhou973-hue/codex-live · status.md</span>
-      </div>
-      <div class="term-body" id="termBody">
-        <pre id="screen"></pre>
-        <button id="jump" class="hidden" type="button">↓ aller en bas</button>
-      </div>
+    <div class="chat-wrap">
+      <div id="chat" aria-live="polite"></div>
+      <button id="jump" class="hidden" type="button">↓ aller en bas</button>
     </div>
 
     <div class="toolbar">
@@ -279,7 +326,7 @@
       <button id="refresh" class="btn sm" type="button">⟳ Rafraîchir</button>
       <button id="logout" class="btn sm ghost" type="button">Token</button>
     </div>
-    <div class="foot" id="foot">poll 3 s · ETag 304 = pas de quota · données masquées côté VM</div>
+    <div class="foot" id="foot">poll 10 s · ETag 304 = pas de quota · code et commandes repliés</div>
   </section>
 
 </div>
@@ -301,7 +348,7 @@
     paused: false,
     demo: false,
     demoN: 0,
-    pollSec: 3,        // cadence de rafraîchissement de la page
+    pollSec: 3,         // cadence de rafraîchissement de la page
     intervalHint: null, // cadence annoncée dans status.md (« rafraîchi toutes les N s »)
     cadence: null,      // cadence observée entre deux valeurs de « maj »
     prevMajMs: null,
@@ -312,7 +359,8 @@
     timer: null,
     tick: null,
     first: true,
-    font: 13
+    font: 14,
+    lastBody: null
   };
 
   /* ===== Utilitaires ===== */
@@ -325,6 +373,24 @@
     if (s < 60) return Math.round(s) + ' s';
     if (s < 3600) return Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
     return Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+  }
+  function fmtInt(n) {
+    try { return Number(n).toLocaleString('fr-FR'); } catch (e) { return String(n); }
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  // défense en profondeur : même si le masquage amont a raté, on ne montre jamais un secret au navigateur
+  function maskSecrets(s) {
+    return s
+      .replace(/\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[bp]-[A-Za-z0-9-]{10,})\b/g, '***')
+      .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]{16,}/g, '$1***')
+      .replace(/((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s'"`]{8,}/gi, '$1***');
+  }
+  function mdInline(s) {
+    return esc(maskSecrets(s))
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
   }
 
   /* ===== Analyse de status.md (accepte les deux formats du dépôt) =====
@@ -395,35 +461,230 @@
     return out;
   }
 
-  /* ===== Rendu ===== */
-  function esc(s) {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /* ===== Capture Codex → conversation =====
+     Le flux amont est l'écran d'un TUI Codex (tmux capture-pane). On le relit comme une discussion :
+     - bloc « OpenAI Codex … -------- … session id … » → métadonnées de session ;
+     - ligne « user » + texte → message utilisateur (les répétitions = relances auto) ;
+     - ligne « **Titre** » → avancement (commentaire) de Codex ;
+     - ligne « exec » + commande + « succeeded in … » + sortie → outil « Terminal » (replié) ;
+     - « tokens used » / nombre → compteur de tokens ;
+     - « ERROR: Reconnecting… » → reconnexion automatique ;
+     - le reste : prose (affichée) ou code (replié en bloc « Code »). */
+  function isBlockMarker(t) {
+    return /^\*\*[^*]+\*\*$/.test(t) || t === 'exec' || t === 'user' || /^OpenAI Codex/.test(t) ||
+      /^warning:/.test(t) || /^ERROR:\s*Reconnecting/i.test(t) || t === 'tokens used' || /^collab:/i.test(t) || t === '--------';
   }
-  // défense en profondeur : même si le masquage amont a raté, on ne montre jamais un secret au navigateur
-  function maskSecrets(s) {
-    return s
-      .replace(/\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[bp]-[A-Za-z0-9-]{10,})\b/g, '***')
-      .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]{16,}/g, '$1***')
-      .replace(/((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s'"`]{8,}/gi, '$1***');
+  function isProseLine(raw) {
+    if (/^[ \t]/.test(raw)) return false;          // le code est indenté, la prose commence en colonne 0
+    var t = raw.trim();
+    if (t.length < 24) return false;
+    var letters = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+    var nonws = t.replace(/\s+/g, '').length;
+    if (!nonws) return false;
+    if (letters / nonws < 0.72) return false;      // trop de symboles → code
+    if (/[={}<>\[\]`$]|=>|\b(const|let|var|function|return|import|export|class|this\.|window\.|document\.)\b/.test(t)) return false;
+    return true;
+  }
+  function parseChat(body) {
+    var lines = (body || '').replace(/\r/g, '').split('\n');
+    var meta = { model: '', provider: '', sessionId: '', workdir: '', sandbox: '', version: '' };
+    var tokens = 0, reconnects = 0, maxRec = 0, collab = 0;
+    var turns = [];
+    var cur = { prompt: null, promptCount: 0, blocks: [] };
+    var codeBuf = [];
+    function flushCode() {
+      while (codeBuf.length && !codeBuf[0].trim()) codeBuf.shift();
+      while (codeBuf.length && !codeBuf[codeBuf.length - 1].trim()) codeBuf.pop();
+      if (codeBuf.length) cur.blocks.push({ type: 'code', lines: codeBuf.slice() });
+      codeBuf = [];
+    }
+    function addPrompt(text) {
+      text = text.replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      if (cur.prompt === text) { cur.promptCount++; return; }
+      if (!cur.prompt) { cur.prompt = text; cur.promptCount = 1; return; }
+      flushCode();
+      turns.push(cur);
+      cur = { prompt: text, promptCount: 1, blocks: [] };
+    }
+    var i = 0, n = lines.length, m;
+    while (i < n) {
+      var raw = lines[i], t = raw.trim();
+      if (/^OpenAI Codex/.test(t)) {
+        flushCode();
+        meta.version = t.replace(/^OpenAI Codex\s*/, '');
+        i++;
+        while (i < n && lines[i].trim() !== '--------') i++;
+        i++;
+        while (i < n && lines[i].trim() !== '--------') {
+          if ((m = lines[i].match(/^([\w ]+):\s*(.*)$/))) {
+            var k = m[1].trim().toLowerCase(), v = m[2].trim();
+            if (k === 'workdir') meta.workdir = v;
+            else if (k === 'model') meta.model = v;
+            else if (k === 'provider') meta.provider = v;
+            else if (k === 'sandbox') meta.sandbox = v;
+            else if (k === 'session id') meta.sessionId = v;
+          }
+          i++;
+        }
+        i++;
+        continue;
+      }
+      if (t === 'user') {
+        flushCode();
+        i++;
+        var pt = [];
+        while (i < n) {
+          var s = lines[i].trim();
+          if (!s) { if (pt.length) break; i++; continue; }
+          if (isBlockMarker(s)) break;
+          pt.push(s); i++;
+        }
+        addPrompt(pt.join(' '));
+        continue;
+      }
+      if (/^warning:/.test(t)) { i++; continue; }
+      if (/^ERROR:\s*Reconnecting/i.test(t)) {
+        reconnects++;
+        if ((m = t.match(/(\d+)\s*\/\s*(\d+)/))) maxRec = Math.max(maxRec, parseInt(m[1], 10));
+        i++; continue;
+      }
+      if (t === 'tokens used') {
+        i++;
+        while (i < n && !lines[i].trim()) i++;
+        if (i < n && /^[\d,]+$/.test(lines[i].trim())) { tokens = parseInt(lines[i].trim().replace(/,/g, ''), 10) || tokens; i++; }
+        continue;
+      }
+      if (t === 'exec') {
+        flushCode();
+        i++;
+        while (i < n && !lines[i].trim()) i++;
+        var cmd = i < n ? lines[i].trim() : ''; i++;
+        var ok = true, ms = '', guard = 0;
+        while (i < n && guard < 6 && !/^\s*(succeeded|failed|exited|error)/i.test(lines[i])) { cmd += ' ' + lines[i].trim(); i++; guard++; }
+        if (i < n && /^\s*(succeeded|failed|exited|error)/i.test(lines[i])) {
+          ok = !/^\s*(failed|error)/i.test(lines[i]);
+          var sm = lines[i].match(/in\s+([\d.]+\s*m?s)/i); ms = sm ? sm[1].replace(/\s+/g, '') : '';
+          i++;
+        }
+        var out = [];
+        while (i < n && !isBlockMarker(lines[i].trim())) { out.push(lines[i]); i++; }
+        while (out.length && !out[out.length - 1].trim()) out.pop();
+        cur.blocks.push({ type: 'exec', cmd: cmd, ok: ok, ms: ms, out: out });
+        continue;
+      }
+      if (/^\*\*[^*]+\*\*$/.test(t)) {
+        flushCode();
+        cur.blocks.push({ type: 'note', text: t.replace(/^\*\*|\*\*$/g, '').trim() });
+        i++; continue;
+      }
+      if (/^collab:/i.test(t)) { flushCode(); collab++; i++; continue; }
+      if (t === '--------') { i++; continue; }
+      if (!t) { if (codeBuf.length) codeBuf.push(''); i++; continue; }
+      if (isProseLine(raw)) { flushCode(); cur.blocks.push({ type: 'prose', text: t }); i++; continue; }
+      codeBuf.push(raw); i++;
+    }
+    flushCode();
+    turns.push(cur);
+    return { meta: meta, tokens: tokens, reconnects: reconnects, maxRec: maxRec, collab: collab, turns: turns };
+  }
+
+  /* ===== Rendu chat ===== */
+  function shortCmd(cmd) {
+    var c = (cmd || '').replace(/^\/bin\/bash -lc\s+/, '').replace(/^["']/, '');
+    c = c.split(/\s*;\s*|\s*&&\s*/)[0].replace(/\s+/g, ' ').trim();
+    if (c.length > 46) c = c.slice(0, 44) + '…';
+    return c || 'commande';
+  }
+  function blockHtml(b) {
+    if (b.type === 'note') return '<div class="note-line">' + mdInline(b.text) + '</div>';
+    if (b.type === 'prose') return '<p class="txt">' + mdInline(b.text) + '</p>';
+    if (b.type === 'exec') {
+      var nOut = b.out.length;
+      return '<details class="act"><summary><span class="ico">⌘</span><span class="lbl">Terminal</span>' +
+        '<span class="sub">' + esc(shortCmd(b.cmd)) + '</span>' +
+        '<span class="ok' + (b.ok ? '' : ' ko') + '">' + (b.ok ? '✓ ' : '✗ ') + esc(b.ms || '') + '</span>' +
+        '<span class="chev">›</span></summary>' +
+        '<div class="act-body"><code class="cmd">' + esc(maskSecrets(b.cmd)) + '</code>' +
+        (nOut ? '<pre class="out">' + esc(maskSecrets(b.out.join('\n'))) + '</pre>' : '') +
+        '</div></details>';
+    }
+    if (b.type === 'code') {
+      return '<details class="act"><summary><span class="ico">‹/›</span><span class="lbl">Code</span>' +
+        '<span class="sub">' + b.lines.length + ' ligne' + (b.lines.length > 1 ? 's' : '') + '</span>' +
+        '<span class="chev">›</span></summary>' +
+        '<div class="act-body"><pre class="out">' + esc(maskSecrets(b.lines.join('\n'))) + '</pre></div></details>';
+    }
+    return '';
+  }
+  function chatHtml(info, d) {
+    var h = '';
+    h += '<div class="sysline">maj ' + esc(info.maj || '—') + (d.meta.workdir ? '<br>' + esc(d.meta.workdir) : '') + '</div>';
+    var any = false;
+    for (var ti = 0; ti < d.turns.length; ti++) {
+      var turn = d.turns[ti];
+      if (turn.prompt) {
+        any = true;
+        h += '<div class="msgrow user"><div class="bubble user">' + mdInline(turn.prompt) + '</div></div>';
+        if (turn.promptCount > 1) h += '<div class="user-meta">↻ relancé automatiquement ×' + turn.promptCount + '</div>';
+      }
+      if (turn.blocks.length) {
+        any = true;
+        if (ti === 0 && (d.reconnects > 0 || d.collab > 0)) {
+          var bits = [];
+          if (d.reconnects > 0) bits.push('↻ ' + d.reconnects + ' reconnexion' + (d.reconnects > 1 ? 's' : '') + ' récupérée' + (d.reconnects > 1 ? 's' : ''));
+          if (d.collab > 0) bits.push('⏳ attente d’un sous-agent');
+          h += '<div class="sysline">' + bits.join(' · ') + '</div>';
+        }
+        h += '<div class="msgrow asst"><div class="avatar">CX</div><div class="bubble asst">' +
+             '<div class="who"><b>Codex</b>' + (d.meta.model ? ' · ' + esc(d.meta.model) : '') + '</div>';
+        for (var bi = 0; bi < turn.blocks.length; bi++) h += blockHtml(turn.blocks[bi]);
+        h += '</div></div>';
+      }
+    }
+    if (!any) h += '<div class="sysline">(contenu illisible pour l’instant)</div>';
+    h += '<div class="msgrow asst typing" id="typing"><div class="avatar">CX</div>' +
+         '<div class="bubble asst"><span class="dots"><i></i><i></i><i></i></span>Codex travaille…</div></div>';
+    return h;
   }
   function render(info) {
     var body = info.body || '';
-    var hostChip = $('chipHost'), tgtChip = $('chipTarget');
-    $('screen').innerHTML = esc(maskSecrets(body)) + '\n<span class="caret"></span>';
-    $('cMaj').textContent = info.maj || '—';
+    var d = parseChat(body);
+    // en-tête : modèle / session / tokens / hôte
+    $('cModel').textContent = d.meta.model || '—';
+    $('cSession').textContent = d.meta.sessionId ? '#' + d.meta.sessionId.slice(0, 8) : '—';
+    $('cTokens').textContent = d.tokens ? fmtInt(d.tokens) : '—';
     $('cHost').textContent = info.host || '—';
-    $('cTarget').textContent = info.target || '—';
-    hostChip.classList.toggle('hidden', !info.host);
-    tgtChip.classList.toggle('hidden', !info.target);
-    $('cLines').textContent = String(info.nlines || 0);
-    $('foot').textContent = 'poll ' + state.pollSec + ' s · maj ~' + Math.round(cadenceSec()) + ' s · ETag 304 = pas de quota';
-    var card = $('termCard');
-    card.classList.add('flash');
-    setTimeout(function () { card.classList.remove('flash'); }, 650);
+    $('chipModel').classList.toggle('hidden', !d.meta.model);
+    $('chipSession').classList.toggle('hidden', !d.meta.sessionId);
+    $('chipTokens').classList.toggle('hidden', !d.tokens);
+    $('chipHost').classList.toggle('hidden', !info.host);
+    $('foot').textContent = 'poll ' + state.pollSec + ' s · maj ~' + Math.round(cadenceSec()) + ' s · code et commandes repliés';
+
+    if (state.lastBody === body && $('chat').innerHTML) { return; } // rien de neuf → ne pas reconstruire (garde les blocs ouverts)
+    state.lastBody = body;
+    var chat = $('chat');
+    // mémoriser l'état : blocs ouverts + position de défilement
+    var openMap = {};
+    var prevDet = chat.querySelectorAll('details');
+    for (var i = 0; i < prevDet.length; i++) if (prevDet[i].open) openMap[i] = 1;
+    var prevTop = chat.scrollTop, prevH = chat.scrollHeight;
+    chat.innerHTML = chatHtml(info, d);
+    var nowDet = chat.querySelectorAll('details');
+    for (var k in openMap) if (nowDet[k]) nowDet[k].open = true;
     if (state.autoScroll) {
-      var tb = $('termBody');
-      tb.scrollTop = tb.scrollHeight;
+      chat.scrollTop = chat.scrollHeight;
+    } else if (chat.scrollHeight !== prevH) {
+      chat.scrollTop = prevTop; // le lecteur est remonté : on ne bouge pas sa vue
     }
+    updateTyping();
+  }
+  function updateTyping() {
+    var el = $('typing');
+    if (!el) return;
+    var age = freshness();
+    var live = state.demo || (age !== Infinity && age <= thresholds().live);
+    el.classList.toggle('hidden', !live || state.paused);
   }
   function banner(msg, bad) {
     var b = $('banner');
@@ -459,6 +720,7 @@
     }
     if (state.paused) { dot.className = 'dot'; txt = 'pause · maj il y a ' + (age === Infinity ? '—' : fmtAge(age)); }
     $('pillText').textContent = txt;
+    updateTyping();
   }
 
   /* ===== Réseau ===== */
@@ -556,6 +818,8 @@
     state.etag = null; state.hasData = false; state.first = true;
     state.prevMajMs = null; state.cadence = null; state.intervalHint = null; state.pollSec = 3;
     state.lastOkLocal = 0; state.ageAtFetch = 0; state.autoScroll = true;
+    state.lastBody = null;
+    $('chat').innerHTML = '';
   }
   function connect() {
     var tok = $('token').value.trim();
@@ -597,20 +861,45 @@
     });
   }
 
-  /* ===== Démo ===== */
+  /* ===== Démo (capture Codex factice, même format que le flux réel) ===== */
   function demoMd() {
     var now = new Date();
-    var t = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0') + ':' + now.getSeconds().toString().padStart(2, '0');
-    var lines = [];
-    lines.push('[codex] session de démonstration — lecture seule');
-    for (var i = 1; i <= state.demoN; i++) {
-      lines.push('[' + t + '] codex> étape ' + i + ' : analyse du dépôt, aucune écriture');
+    var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+    var ts = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+      pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    var L = [];
+    L.push('OpenAI Codex v0.164.0-alpha.9 (démo)');
+    L.push('--------');
+    L.push('workdir: /home/demo/alizes-flight-game');
+    L.push('model: deepseek-v4.1-flash');
+    L.push('provider: freepi');
+    L.push('approval: never');
+    L.push('sandbox: workspace-write [workdir, /tmp, $TMPDIR]');
+    L.push('reasoning effort: none');
+    L.push('reasoning summaries: none');
+    L.push('session id: 01demo2a-4b00-7000-9000-000000000001');
+    L.push('--------');
+    L.push('user');
+    L.push('Continue ALIZÉS AAA — session de démonstration (contenu factice).');
+    L.push('**Lecture du code de vol**');
+    L.push('Je vérifie les transitions de vol et je relance les tests de mission.');
+    L.push('exec');
+    L.push('/bin/bash -lc "node --input-type=module -e \'test\'"');
+    L.push(' succeeded in 41ms:');
+    L.push('A01: levelComplete after 871 frames, 3391 pts, 7/7 required, 0 respawns');
+    L.push('A02: levelComplete after 946 frames, 3379 pts, 8/8 required, 0 respawns');
+    for (var k = 1; k <= state.demoN; k++) {
+      L.push('**Étape ' + k + ' : vérification en cours**');
+      L.push('Je contrôle le niveau ' + (((k - 1) % 4) + 1) + ' et je note les écarts avant de poursuivre.');
+      if (k === state.demoN) {
+        L.push('  function checkRings(list) {');
+        L.push('    return list.filter(function (r) { return !r.collected; }).length;');
+        L.push('  }');
+      }
     }
-    lines.push('[codex] en attente…');
-    return '# codex-live — miroir du terminal\n\n' +
-      '- **maj** : ' + now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' ' + t + ' (rafraîchi toutes les 3 s)\n' +
-      '- **hôte** : vm-demo · **cible** : `%0` · **lignes** : ' + lines.length + '\n\n' +
-      '````text\n' + lines.join('\n') + '\n````\n';
+    L.push('tokens used');
+    L.push((1234567 + state.demoN * 4321).toLocaleString('en-US'));
+    return '# CODEX LIVE\nmaj: ' + ts + '\n\n```\n' + L.join('\n') + '\n```\n';
   }
   function startDemo() {
     state.demo = true; state.paused = false; state.demoN = 6;
@@ -619,7 +908,6 @@
     localStorage.removeItem(LS_TOKEN);
     state.token = '';
     show('live');
-    $('cMaj').textContent = 'démo';
     banner('Mode démonstration : contenu factice. Bouton « Token » pour connecter ton vrai dépôt.', false);
     render(parseStatus(demoMd()));
     paintFreshness();
@@ -649,8 +937,8 @@
     paintFreshness();
   });
   function setFont(d) {
-    state.font = Math.min(19, Math.max(10, state.font + d));
-    $('screen').style.fontSize = state.font + 'px';
+    state.font = Math.min(19, Math.max(11, state.font + d));
+    $('chat').style.fontSize = state.font + 'px';
     localStorage.setItem(LS_FONT, String(state.font));
   }
   $('fontDown').addEventListener('click', function () { setFont(-1); });
@@ -666,22 +954,23 @@
     banner('');
     show('setup');
   });
-  $('termBody').addEventListener('scroll', function () {
-    var tb = $('termBody');
-    var near = tb.scrollTop + tb.clientHeight >= tb.scrollHeight - 28;
+  $('chat').addEventListener('scroll', function () {
+    var c = $('chat');
+    var near = c.scrollTop + c.clientHeight >= c.scrollHeight - 28;
     state.autoScroll = near;
     $('jump').classList.toggle('hidden', near);
   });
   $('jump').addEventListener('click', function () {
     state.autoScroll = true;
-    var tb = $('termBody');
-    tb.scrollTop = tb.scrollHeight;
+    var c = $('chat');
+    c.scrollTop = c.scrollHeight;
     $('jump').classList.add('hidden');
   });
 
   /* ===== Démarrage ===== */
   var savedFont = parseInt(localStorage.getItem(LS_FONT) || '', 10);
-  if (savedFont >= 10 && savedFont <= 19) { state.font = savedFont; $('screen').style.fontSize = savedFont + 'px'; }
+  if (savedFont >= 11 && savedFont <= 19) { state.font = savedFont; }
+  $('chat').style.fontSize = state.font + 'px';
   var savedTok = localStorage.getItem(LS_TOKEN);
   if (savedTok) enterLive(savedTok);
   else show('setup');
