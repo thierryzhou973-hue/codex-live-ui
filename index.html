@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<title>codex-live — terminal en direct</title>
+<style>
+  :root {
+    --bg: #05070d;
+    --panel: #060b14;
+    --bar: #08101c;
+    --ink: #e8fbf7;
+    --term: #c9f5ee;
+    --muted: #7d93a6;
+    --accent: #9ff5e8;
+    --green: #46f0a8;
+    --amber: #ffb347;
+    --red: #ff6b6b;
+    --line: rgba(159, 245, 232, 0.16);
+    --line-soft: rgba(159, 245, 232, 0.08);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(1100px 700px at 50% -10%, #0f2038 0%, rgba(5, 7, 13, 0) 62%),
+      radial-gradient(700px 500px at 100% 110%, #0c2a2a 0%, rgba(5, 7, 13, 0) 60%),
+      var(--bg);
+  }
+  .hidden { display: none !important; }
+  .wrap {
+    max-width: 900px; margin: 0 auto;
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    padding: 0 14px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  /* ===== En-tête ===== */
+  header {
+    position: sticky; top: 0; z-index: 6;
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 2px 10px;
+    background: linear-gradient(rgba(5, 7, 13, 0.94) 60%, rgba(5, 7, 13, 0));
+  }
+  .logo {
+    font-family: var(--mono); font-weight: 800; font-size: 15px;
+    letter-spacing: 3px; white-space: nowrap;
+  }
+  .logo em { font-style: normal; color: var(--accent); }
+  .grow { flex: 1; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(159, 245, 232, 0.05);
+    font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+    white-space: nowrap;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted); flex: none;
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  .dot.live { background: var(--green); box-shadow: 0 0 0 0 rgba(70, 240, 168, 0.55); animation: pulse 1.6s infinite; }
+  .dot.slow { background: var(--amber); }
+  .dot.dead { background: var(--red); }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(70, 240, 168, 0.5); }
+    70% { box-shadow: 0 0 0 7px rgba(70, 240, 168, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(70, 240, 168, 0); }
+  }
+
+  /* ===== Écran de connexion ===== */
+  #setup { flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: 18px 0 24px; }
+  .card {
+    width: 100%; max-width: 560px; margin: auto;
+    border: 1px solid var(--line); border-radius: 20px;
+    background: rgba(6, 11, 20, 0.86);
+    padding: 24px 22px 22px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  }
+  .kicker {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 2.4px;
+    color: var(--accent); opacity: 0.85; margin: 0 0 10px;
+  }
+  h1 { margin: 0 0 8px; font-size: 27px; line-height: 1.15; letter-spacing: -0.3px; }
+  .lede { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .steps { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 9px; }
+  .steps li {
+    counter-increment: s; position: relative; padding-left: 34px;
+    font-size: 13.5px; line-height: 1.5; color: #cfe0ea;
+  }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 0;
+    width: 23px; height: 23px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(159, 245, 232, 0.1); border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--accent);
+  }
+  code.inl {
+    font-family: var(--mono); font-size: 12.5px;
+    background: rgba(159, 245, 232, 0.09); border: 1px solid var(--line-soft);
+    padding: 1px 6px; border-radius: 6px; color: var(--accent);
+    word-break: break-all;
+  }
+  label.fld { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; letter-spacing: 0.3px; }
+  .tokwrap { position: relative; }
+  #token {
+    width: 100%; padding: 13px 78px 13px 14px;
+    border-radius: 13px; border: 1px solid var(--line);
+    background: #040912; color: var(--ink);
+    font-family: var(--mono); font-size: 13px; outline: none;
+  }
+  #token:focus { border-color: rgba(159, 245, 232, 0.55); box-shadow: 0 0 0 3px rgba(159, 245, 232, 0.1); }
+  #toggleTok {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    background: transparent; border: 0; color: var(--muted);
+    font: 600 11.5px var(--sans); padding: 8px 10px; cursor: pointer;
+  }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .btn {
+    appearance: none; border: 1px solid var(--line);
+    background: rgba(159, 245, 232, 0.06); color: var(--ink);
+    padding: 11px 14px; border-radius: 12px;
+    font: 600 13px var(--sans); cursor: pointer;
+    touch-action: manipulation; user-select: none;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:hover { border-color: rgba(159, 245, 232, 0.4); }
+  .btn.primary { background: var(--accent); color: #05121a; border-color: transparent; font-weight: 800; }
+  .btn.ghost { background: transparent; color: var(--muted); }
+  .btn.sm { padding: 9px 11px; font-size: 12px; border-radius: 10px; }
+  .btn.grow { flex: 1; }
+  .btn[disabled] { opacity: 0.5; pointer-events: none; }
+  .err { margin-top: 12px; color: var(--red); font-size: 13px; line-height: 1.45; }
+  .note { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+  /* ===== Vue live ===== */
+  #live { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-family: var(--mono); font-size: 11px; color: #9db9c6;
+    background: rgba(159, 245, 232, 0.055); border: 1px solid var(--line-soft);
+    padding: 4px 8px; border-radius: 8px; white-space: nowrap;
+  }
+  .chip b { color: var(--accent); font-weight: 700; }
+  .term-card {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    border: 1px solid var(--line); border-radius: 16px;
+    background: var(--panel); overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    transition: border-color 0.6s, box-shadow 0.6s;
+  }
+  .term-card.flash { border-color: rgba(159, 245, 232, 0.6); box-shadow: 0 0 0 1px rgba(159, 245, 232, 0.25), 0 20px 60px rgba(0, 0, 0, 0.45); }
+  .term-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 12px; background: var(--bar);
+    border-bottom: 1px solid var(--line-soft);
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+  }
+  .tl { display: inline-flex; gap: 5px; }
+  .tl i { width: 9px; height: 9px; border-radius: 50%; display: block; background: #24384a; }
+  .tl i:nth-child(1) { background: #ff5f57; opacity: 0.75; }
+  .tl i:nth-child(2) { background: #febc2e; opacity: 0.75; }
+  .tl i:nth-child(3) { background: #28c840; opacity: 0.75; }
+  .term-bar .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .term-body { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; -webkit-overflow-scrolling: touch; }
+  #screen {
+    margin: 0;
+    font-family: var(--mono); font-size: 13px; line-height: 1.55;
+    color: var(--term); white-space: pre-wrap; word-break: break-word; tab-size: 2;
+  }
+  #screen .caret { display: inline-block; width: 7px; height: 14px; background: var(--accent); vertical-align: -2px; margin-left: 2px; animation: blink 1.1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #jump {
+    position: sticky; bottom: 4px; display: block; margin: 6px auto 0;
+    border: 0; border-radius: 999px; padding: 7px 14px;
+    background: var(--accent); color: #05121a; font: 800 12px var(--sans);
+    cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  }
+  #banner {
+    border: 1px solid rgba(255, 179, 71, 0.45); background: rgba(255, 179, 71, 0.1);
+    color: #ffd9a3; border-radius: 12px; padding: 9px 12px;
+    font-size: 12.5px; line-height: 1.45;
+  }
+  #banner.bad { border-color: rgba(255, 107, 107, 0.5); background: rgba(255, 107, 107, 0.1); color: #ffc4c4; }
+  .toolbar {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 4px 0 4px;
+    background: var(--bg);
+  }
+  .toolbar .btn { flex: 1 1 auto; text-align: center; }
+  .foot { text-align: center; font-family: var(--mono); font-size: 10.5px; color: #4f6577; padding: 2px 0 4px; }
+
+  @media (min-width: 760px) {
+    #screen { font-size: 13.5px; }
+    .term-body { padding: 14px 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== En-tête ===== -->
+  <header>
+    <div class="logo">CODEX<em>·</em>LIVE</div>
+    <div class="grow"></div>
+    <div class="pill" id="pill"><span class="dot" id="dot"></span><span id="pillText">prêt</span></div>
+  </header>
+
+  <!-- ===== Vue : connexion ===== -->
+  <section id="setup">
+    <div class="card">
+      <p class="kicker">MIROIR DU TERMINAL · REFRESH 3 S</p>
+      <h1>Voir ton terminal Codex en direct</h1>
+      <p class="lede">Cette page lit le fichier <code class="inl">status.md</code> de ton dépôt privé
+        <code class="inl">thierryzhou973-hue/codex-live</code> toutes les 3 secondes. Le dépôt étant privé,
+        il faut coller une fois un jeton GitHub en lecture seule.</p>
+
+      <ol class="steps">
+        <li>Ouvre GitHub → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+        <li><b>Repository access</b> : <i>Only select repositories</i> → <code class="inl">codex-live</code>.</li>
+        <li><b>Permissions</b> → <i>Repository permissions</i> → <b>Contents</b> : <b>Read-only</b>. (Un token classique avec le scope <code class="inl">repo</code> marche aussi.)</li>
+        <li>Génère, copie le jeton <code class="inl">github_pat_…</code> et colle-le ci-dessous.</li>
+      </ol>
+
+      <label class="fld" for="token">JETON GITHUB (LECTURE SEULE)</label>
+      <div class="tokwrap">
+        <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_… ou ghp_…">
+        <button id="toggleTok" type="button">Afficher</button>
+      </div>
+      <div class="row">
+        <button id="connect" class="btn primary grow" type="button">Connecter</button>
+        <button id="demo" class="btn ghost" type="button">Voir un exemple</button>
+      </div>
+      <div id="setupErr" class="err hidden"></div>
+      <p class="note">Le jeton reste stocké sur cet appareil uniquement (localStorage) et n’est envoyé qu’à
+        <code class="inl">api.github.com</code>. Tu peux le révoquer à tout moment depuis GitHub.</p>
+    </div>
+  </section>
+
+  <!-- ===== Vue : live ===== -->
+  <section id="live" class="hidden">
+    <div class="chips" id="chips">
+      <span class="chip">maj <b id="cMaj">—</b></span>
+      <span class="chip" id="chipHost">hôte <b id="cHost">—</b></span>
+      <span class="chip" id="chipTarget">cible <b id="cTarget">—</b></span>
+      <span class="chip">lignes <b id="cLines">0</b></span>
+    </div>
+
+    <div id="banner" class="hidden"></div>
+
+    <div class="term-card" id="termCard">
+      <div class="term-bar">
+        <span class="tl"><i></i><i></i><i></i></span>
+        <span class="path" id="termPath">thierryzhou973-hue/codex-live · status.md</span>
+      </div>
+      <div class="term-body" id="termBody">
+        <pre id="screen"></pre>
+        <button id="jump" class="hidden" type="button">↓ aller en bas</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button id="pause" class="btn sm" type="button">⏸ Pause</button>
+      <button id="fontDown" class="btn sm" type="button">A−</button>
+      <button id="fontUp" class="btn sm" type="button">A+</button>
+      <button id="refresh" class="btn sm" type="button">⟳ Rafraîchir</button>
+      <button id="logout" class="btn sm ghost" type="button">Token</button>
+    </div>
+    <div class="foot" id="foot">poll 3 s · ETag 304 = pas de quota · données masquées côté VM</div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var REPO = 'thierryzhou973-hue/codex-live';
+  var FILE = 'status.md';
+  var API = 'https://api.github.com/repos/' + REPO + '/contents/' + FILE + '?ref=main';
+  var LS_TOKEN = 'codexlive.token';
+  var LS_FONT = 'codexlive.font';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    token: '',
+    etag: null,
+    paused: false,
+    demo: false,
+    demoN: 0,
+    pollSec: 3,        // cadence de rafraîchissement de la page
+    intervalHint: null, // cadence annoncée dans status.md (« rafraîchi toutes les N s »)
+    cadence: null,      // cadence observée entre deux valeurs de « maj »
+    prevMajMs: null,
+    lastOkLocal: 0,
+    ageAtFetch: 0,
+    hasData: false,
+    autoScroll: true,
+    timer: null,
+    tick: null,
+    first: true,
+    font: 13
+  };
+
+  /* ===== Utilitaires ===== */
+  function show(view) {
+    $('setup').classList.toggle('hidden', view !== 'setup');
+    $('live').classList.toggle('hidden', view !== 'live');
+  }
+  function fmtAge(s) {
+    if (s < 0) s = 0;
+    if (s < 60) return Math.round(s) + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
+    return Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+  }
+
+  /* ===== Analyse de status.md (accepte les deux formats du dépôt) =====
+     Format A (codex-live.py) : « - **maj** : 2026-12-21 00:03:01 +08 (rafraîchi toutes les 3 s) », hôte/cible/lignes, `````text
+     Format B (autre flux)   : « # CODEX LIVE », « maj: 2026-12-20 11:09:47 EST », ``` */
+  var TZ_ABBR = {
+    UTC: 0, GMT: 0, WET: 0, BST: 60, CET: 60, CEST: 120, EET: 120, EEST: 180, MSK: 180,
+    EST: -300, EDT: -240, CST: -360, CDT: -300, MST: -420, MDT: -360,
+    PST: -480, PDT: -420, AST: -240, ADT: -180, HST: -600, AKST: -540, AKDT: -480,
+    IST: 330, JST: 540, KST: 540, HKT: 480, SGT: 480, AEST: 600, AEDT: 660
+  };
+  function parseMaj(s) {
+    var m = s.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\s*(Z|[+-]\d{2}(?::?\d{2})?|[A-Z]{2,5}))?/);
+    if (!m) return null;
+    var offMin = 0, tz = m[7] || '';
+    if (tz && tz !== 'Z') {
+      if (/^[+-]/.test(tz)) {
+        var sg = tz.charAt(0) === '-' ? -1 : 1;
+        var t = tz.slice(1).replace(':', '');
+        offMin = sg * (parseInt(t.slice(0, 2), 10) * 60 + (t.length > 2 ? parseInt(t.slice(2, 4), 10) : 0));
+      } else if (Object.prototype.hasOwnProperty.call(TZ_ABBR, tz)) {
+        offMin = TZ_ABBR[tz];
+      }
+    }
+    var utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - offMin * 60000;
+    return isNaN(utc) ? null : utc;
+  }
+  function parseStatus(md) {
+    var out = { title: '', maj: '', majMs: null, intervalHint: null, host: '', target: '', nlines: 0, body: '' };
+    var lines = md.replace(/\r/g, '').split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var raw = lines[i];
+      if (!out.title && /^#\s+/.test(raw)) out.title = raw.replace(/^#\s+/, '').trim();
+      // normalise « - **maj** : x » → « maj : x »
+      var l = raw.replace(/^\s*[-*]\s*/, '').replace(/\*\*/g, '').trim();
+      var mm, comb;
+      if (l.indexOf('maj') === 0 && (mm = l.match(/^maj\s*[:：]\s*(.+)$/))) {
+        var v = mm[1];
+        var hint = v.match(/\(rafra[iî]chi\w*\s+toutes\s+les\s+([\d.,]+)\s*s\)/i);
+        if (hint) { out.intervalHint = parseFloat(hint[1].replace(',', '.')) || null; v = v.replace(/\s*\(rafra[iî]chi.*$/i, ''); }
+        out.maj = v.trim();
+        out.majMs = parseMaj(out.maj);
+      } else if (l.indexOf('hôte') === 0 || l.indexOf('cible') === 0 || l.indexOf('lignes') === 0) {
+        if ((comb = l.match(/^h[oô]te\s*:\s*(.*?)\s*·\s*cible\s*:\s*`?([^`·]*)`?\s*·\s*lignes\s*:\s*(\d+)/))) {
+          out.host = comb[1].trim(); out.target = comb[2].trim(); out.nlines = parseInt(comb[3], 10) || 0;
+        } else if ((mm = l.match(/^h[oô]te\s*:\s*(.+)$/))) out.host = mm[1].trim();
+        else if ((mm = l.match(/^cible\s*:\s*(.+)$/))) out.target = mm[1].replace(/`/g, '').trim();
+        else if ((mm = l.match(/^lignes\s*:\s*(\d+)/))) out.nlines = parseInt(mm[1], 10) || 0;
+      }
+    }
+    // corps : premier bloc délimité par ``` ou ```` (avec ou sans langage)
+    var a = -1, fch = '', flen = 0;
+    for (var j = 0; j < lines.length; j++) {
+      var fm = lines[j].match(/^\s*(`{3,}|~{3,})\s*[\w+-]*\s*$/);
+      if (fm) { a = j + 1; fch = fm[1].charAt(0); flen = fm[1].length; break; }
+    }
+    if (a >= 0) {
+      var b = -1;
+      for (var k = lines.length - 1; k >= a; k--) {
+        var cm = lines[k].match(/^\s*(`{3,}|~{3,})\s*$/);
+        if (cm && cm[1].charAt(0) === fch && cm[1].length >= flen) { b = k; break; }
+      }
+      out.body = lines.slice(a, b > a ? b : lines.length).join('\n');
+    } else {
+      out.body = md;
+    }
+    if (!out.nlines && out.body) out.nlines = out.body.split('\n').length;
+    return out;
+  }
+
+  /* ===== Rendu ===== */
+  function esc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  // défense en profondeur : même si le masquage amont a raté, on ne montre jamais un secret au navigateur
+  function maskSecrets(s) {
+    return s
+      .replace(/\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|ghs_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[bp]-[A-Za-z0-9-]{10,})\b/g, '***')
+      .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]{16,}/g, '$1***')
+      .replace(/((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s'"`]{8,}/gi, '$1***');
+  }
+  function render(info) {
+    var body = info.body || '';
+    var hostChip = $('chipHost'), tgtChip = $('chipTarget');
+    $('screen').innerHTML = esc(maskSecrets(body)) + '\n<span class="caret"></span>';
+    $('cMaj').textContent = info.maj || '—';
+    $('cHost').textContent = info.host || '—';
+    $('cTarget').textContent = info.target || '—';
+    hostChip.classList.toggle('hidden', !info.host);
+    tgtChip.classList.toggle('hidden', !info.target);
+    $('cLines').textContent = String(info.nlines || 0);
+    $('foot').textContent = 'poll ' + state.pollSec + ' s · maj ~' + Math.round(cadenceSec()) + ' s · ETag 304 = pas de quota';
+    var card = $('termCard');
+    card.classList.add('flash');
+    setTimeout(function () { card.classList.remove('flash'); }, 650);
+    if (state.autoScroll) {
+      var tb = $('termBody');
+      tb.scrollTop = tb.scrollHeight;
+    }
+  }
+  function banner(msg, bad) {
+    var b = $('banner');
+    if (!msg) { b.classList.add('hidden'); return; }
+    b.textContent = msg;
+    b.classList.toggle('bad', !!bad);
+    b.classList.remove('hidden');
+  }
+
+  /* ===== Fraîcheur ===== */
+  function cadenceSec() { return state.intervalHint || state.cadence || 60; }
+  function thresholds() {
+    var c = cadenceSec();
+    return { live: Math.max(10, c * 1.8 + 5), slow: Math.max(45, c * 3.5) };
+  }
+  function freshness() {
+    if (state.demo) return 0; // la démo est toujours « live »
+    if (!state.hasData || !state.lastOkLocal) return Infinity;
+    var elapsed = (performance.now() - state.lastOkLocal) / 1000;
+    return state.ageAtFetch + elapsed;
+  }
+  function paintFreshness() {
+    var age = freshness();
+    var dot = $('dot');
+    dot.className = 'dot';
+    var txt;
+    if (age === Infinity) { txt = 'en attente'; }
+    else {
+      var th = thresholds();
+      if (age <= th.live) { dot.classList.add('live'); txt = 'en direct · il y a ' + fmtAge(age); }
+      else if (age <= th.slow) { dot.classList.add('slow'); txt = 'ralenti · il y a ' + fmtAge(age); }
+      else { dot.classList.add('dead'); txt = 'gelé · il y a ' + fmtAge(age); }
+    }
+    if (state.paused) { dot.className = 'dot'; txt = 'pause · maj il y a ' + (age === Infinity ? '—' : fmtAge(age)); }
+    $('pillText').textContent = txt;
+  }
+
+  /* ===== Réseau ===== */
+  function headers() {
+    var h = { 'Accept': 'application/vnd.github.raw+json' };
+    if (state.token) h['Authorization'] = 'Bearer ' + state.token;
+    if (state.etag) h['If-None-Match'] = state.etag;
+    return h;
+  }
+  function decodeData(text, ct) {
+    if (ct && ct.indexOf('json') >= 0) {
+      try {
+        var j = JSON.parse(text);
+        if (j && typeof j.content === 'string') {
+          var bin = atob(j.content.replace(/\n/g, ''));
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new TextDecoder('utf-8').decode(bytes);
+        }
+      } catch (e) { /* corps déjà brut */ }
+    }
+    return text;
+  }
+  function fetchOnce(manual) {
+    if (state.demo) return Promise.resolve();
+    if (state.paused && !manual) return Promise.resolve();
+    return fetch(API, { headers: headers(), cache: 'no-store' }).then(function (res) {
+      var etag = res.headers.get('etag');
+      if (res.status === 304) {
+        state.lastOkLocal = performance.now();
+        banner('');
+        return null;
+      }
+      if (res.status === 401) { throw { kind: 'auth', msg: 'Jeton refusé (401). Vérifie qu’il est valide et a accès au dépôt codex-live.' }; }
+      if (res.status === 404) { throw { kind: 'auth', msg: 'Dépôt ou fichier introuvable (404). Le jeton doit avoir Contents: Read-only sur codex-live.' }; }
+      if (res.status === 403 || res.status === 429) {
+        var reset = res.headers.get('x-ratelimit-reset');
+        var rem = res.headers.get('x-ratelimit-remaining');
+        var extra = (rem === '0' && reset) ? ' Réessaie à ' + new Date(parseInt(reset, 10) * 1000).toLocaleTimeString() + '.' : '';
+        throw { kind: 'rate', msg: 'Quota GitHub atteint (HTTP ' + res.status + ').' + extra };
+      }
+      if (!res.ok) throw { kind: 'http', msg: 'GitHub a répondu HTTP ' + res.status + '.' };
+      return res.text().then(function (text) {
+        var md = decodeData(text, res.headers.get('content-type') || '');
+        var info = parseStatus(md);
+        // l'en-tête Date n'est pas exposé par CORS : on compare « maj » à l'horloge locale
+        state.ageAtFetch = info.majMs ? Math.max(0, (Date.now() - info.majMs) / 1000) : 0;
+        // cadence observée entre deux « maj » distincts (si le fichier n'annonce pas la sienne)
+        if (info.majMs && state.prevMajMs != null && info.majMs !== state.prevMajMs) {
+          var d = (info.majMs - state.prevMajMs) / 1000;
+          if (d >= 1 && d <= 3600) state.cadence = d;
+        }
+        if (info.majMs) state.prevMajMs = info.majMs;
+        state.intervalHint = info.intervalHint || null;
+        state.pollSec = Math.min(15, Math.max(1, info.intervalHint || 10));
+        state.lastOkLocal = performance.now();
+        if (etag) state.etag = etag;
+        state.hasData = true;
+        banner('');
+        render(info);
+        paintFreshness();
+        restartTimer(); // la cadence annoncée a pu changer
+      });
+    }).catch(function (err) {
+      if (err && err.kind === 'auth') {
+        state.etag = null;
+        if (state.first) { throw err; } // à la connexion : remonter à l'écran setup
+        banner(err.msg + ' — bouton « Token » pour en saisir un autre.', true);
+      } else if (err && err.kind === 'rate') {
+        banner(err.msg, false);
+      } else if (err && err.kind === 'http') {
+        banner(err.msg, true);
+      } else {
+        banner('Réseau indisponible — nouvelle tentative dans ' + state.pollSec + ' s.', false);
+      }
+      paintFreshness();
+      return null;
+    });
+  }
+
+  /* ===== Boucle ===== */
+  function restartTimer() {
+    if (state.timer) clearInterval(state.timer);
+    if (state.demo) return; // la démo a son propre minuteur
+    var iv = Math.max(1, state.pollSec || 3) * 1000;
+    state.timer = setInterval(function () { fetchOnce(false); }, iv);
+  }
+  function startTicker() {
+    if (state.tick) clearInterval(state.tick);
+    state.tick = setInterval(paintFreshness, 1000);
+  }
+
+  /* ===== Connexion ===== */
+  function resetStreamState() {
+    state.etag = null; state.hasData = false; state.first = true;
+    state.prevMajMs = null; state.cadence = null; state.intervalHint = null; state.pollSec = 3;
+    state.lastOkLocal = 0; state.ageAtFetch = 0; state.autoScroll = true;
+  }
+  function connect() {
+    var tok = $('token').value.trim();
+    var errEl = $('setupErr');
+    errEl.classList.add('hidden');
+    if (!tok) { errEl.textContent = 'Colle un jeton d’abord.'; errEl.classList.remove('hidden'); return; }
+    $('connect').disabled = true;
+    $('connect').textContent = 'Connexion…';
+    state.token = tok; state.demo = false; resetStreamState();
+    fetchOnce(true).then(function () {
+      $('connect').disabled = false;
+      $('connect').textContent = 'Connecter';
+      localStorage.setItem(LS_TOKEN, tok);
+      show('live');
+      restartTimer();
+      startTicker();
+      paintFreshness();
+    }).catch(function (err) {
+      $('connect').disabled = false;
+      $('connect').textContent = 'Connecter';
+      state.token = '';
+      errEl.textContent = (err && err.msg) || 'Connexion impossible.';
+      errEl.classList.remove('hidden');
+    });
+  }
+
+  function enterLive(tok) {
+    state.token = tok; state.demo = false; resetStreamState();
+    show('live');
+    fetchOnce(true).then(function () {
+      localStorage.setItem(LS_TOKEN, tok);
+      restartTimer(); startTicker(); paintFreshness();
+    }).catch(function (err) {
+      localStorage.removeItem(LS_TOKEN);
+      state.token = '';
+      show('setup');
+      $('setupErr').textContent = (err && err.msg) || 'Connexion impossible.';
+      $('setupErr').classList.remove('hidden');
+    });
+  }
+
+  /* ===== Démo ===== */
+  function demoMd() {
+    var now = new Date();
+    var t = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0') + ':' + now.getSeconds().toString().padStart(2, '0');
+    var lines = [];
+    lines.push('[codex] session de démonstration — lecture seule');
+    for (var i = 1; i <= state.demoN; i++) {
+      lines.push('[' + t + '] codex> étape ' + i + ' : analyse du dépôt, aucune écriture');
+    }
+    lines.push('[codex] en attente…');
+    return '# codex-live — miroir du terminal\n\n' +
+      '- **maj** : ' + now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' ' + t + ' (rafraîchi toutes les 3 s)\n' +
+      '- **hôte** : vm-demo · **cible** : `%0` · **lignes** : ' + lines.length + '\n\n' +
+      '````text\n' + lines.join('\n') + '\n````\n';
+  }
+  function startDemo() {
+    state.demo = true; state.paused = false; state.demoN = 6;
+    resetStreamState();
+    state.intervalHint = 3; state.cadence = 3; state.pollSec = 3;
+    localStorage.removeItem(LS_TOKEN);
+    state.token = '';
+    show('live');
+    $('cMaj').textContent = 'démo';
+    banner('Mode démonstration : contenu factice. Bouton « Token » pour connecter ton vrai dépôt.', false);
+    render(parseStatus(demoMd()));
+    paintFreshness();
+    if (state.timer) clearInterval(state.timer);
+    state.timer = setInterval(function () {
+      if (state.paused) return;
+      state.demoN++;
+      render(parseStatus(demoMd()));
+    }, 3000);
+    startTicker();
+  }
+
+  /* ===== Événements ===== */
+  $('connect').addEventListener('click', connect);
+  $('token').addEventListener('keydown', function (e) { if (e.key === 'Enter') connect(); });
+  $('toggleTok').addEventListener('click', function () {
+    var t = $('token');
+    var pwd = t.type === 'password';
+    t.type = pwd ? 'text' : 'password';
+    $('toggleTok').textContent = pwd ? 'Masquer' : 'Afficher';
+  });
+  $('demo').addEventListener('click', startDemo);
+  $('pause').addEventListener('click', function () {
+    state.paused = !state.paused;
+    $('pause').textContent = state.paused ? '▶ Reprendre' : '⏸ Pause';
+    if (!state.paused) fetchOnce(false);
+    paintFreshness();
+  });
+  function setFont(d) {
+    state.font = Math.min(19, Math.max(10, state.font + d));
+    $('screen').style.fontSize = state.font + 'px';
+    localStorage.setItem(LS_FONT, String(state.font));
+  }
+  $('fontDown').addEventListener('click', function () { setFont(-1); });
+  $('fontUp').addEventListener('click', function () { setFont(1); });
+  $('refresh').addEventListener('click', function () { state.etag = null; fetchOnce(true); });
+  $('logout').addEventListener('click', function () {
+    if (state.timer) clearInterval(state.timer);
+    if (state.tick) clearInterval(state.tick);
+    localStorage.removeItem(LS_TOKEN);
+    state.token = ''; state.demo = false; state.paused = false;
+    resetStreamState();
+    $('pause').textContent = '⏸ Pause';
+    banner('');
+    show('setup');
+  });
+  $('termBody').addEventListener('scroll', function () {
+    var tb = $('termBody');
+    var near = tb.scrollTop + tb.clientHeight >= tb.scrollHeight - 28;
+    state.autoScroll = near;
+    $('jump').classList.toggle('hidden', near);
+  });
+  $('jump').addEventListener('click', function () {
+    state.autoScroll = true;
+    var tb = $('termBody');
+    tb.scrollTop = tb.scrollHeight;
+    $('jump').classList.add('hidden');
+  });
+
+  /* ===== Démarrage ===== */
+  var savedFont = parseInt(localStorage.getItem(LS_FONT) || '', 10);
+  if (savedFont >= 10 && savedFont <= 19) { state.font = savedFont; $('screen').style.fontSize = savedFont + 'px'; }
+  var savedTok = localStorage.getItem(LS_TOKEN);
+  if (savedTok) enterLive(savedTok);
+  else show('setup');
+})();
+</script>
+</body>
+</html>
