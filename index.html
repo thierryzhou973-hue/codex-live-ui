@@ -1009,6 +1009,9 @@
       var cls = s.status === 'acked' || s.status === 'sent' ? 'ok' : s.status === 'failed' ? 'ko' : 'wait';
       h += '<div class="msgrow user"><div class="bubble user local">' + mdInline(s.text || '') + mediaHtml(s.media) + '</div></div>' +
            '<div class="user-meta ' + cls + '">' + sendMeta(s) + '</div>';
+      if (s.replyStatus === 'queued') h += '<div class="user-meta wait">⏳ Codex : en file…</div>';
+      if (s.replyStatus === 'running') h += '<div class="user-meta wait">⏳ Codex répond…</div>';
+      if (s.reply) h += '<div class="msgrow"><div class="bubble">' + mdInline(s.reply) + '</div></div><div class="user-meta ok">✓✓ réponse Codex</div>';
     }
     return h;
   }
@@ -1050,7 +1053,7 @@
       var arr = [];
       state.sent.forEach(function (s) {
         if (s.demo) return;
-        arr.push({ id: s.id, ts: s.ts, text: s.text, media: (s.media || []).map(function (m) { return { name: m.name, type: m.type, size: m.size, path: m.path, kind: m.kind }; }), status: s.status === 'sending' ? 'sent' : s.status, error: s.error || '' });
+        arr.push({ id: s.id, ts: s.ts, text: s.text, media: (s.media || []).map(function (m) { return { name: m.name, type: m.type, size: m.size, path: m.path, kind: m.kind }; }), status: s.status === 'sending' ? 'sent' : s.status, error: s.error || '', reply: s.reply || '', replyStatus: s.replyStatus || '' });
       });
       localStorage.setItem(LS_SENT, JSON.stringify(arr.slice(-60)));
     } catch (e) {}
@@ -1096,13 +1099,29 @@
       state.sent.forEach(function (s) {
         if (set[s.id] && s.status !== 'acked') { s.status = 'acked'; changed = true; }
       });
-      state.inboxBusy = false;
-      if (changed) { saveSent(); state.localDirty = true; rerenderChat(); }
+      return ghListDir('replies').catch(function () { return []; }).then(function (reps) {
+        var rp = Promise.resolve();
+        (reps || []).forEach(function (it) {
+          if (!/^msg-.*\.json$/.test(it.name)) return;
+          rp = rp.then(function () {
+            return ghRaw('replies/' + it.name).then(function (res) { return res.text(); }).then(function (t) {
+              var r = JSON.parse(t);
+              state.sent.forEach(function (s) {
+                if (s.id === r.id && (s.reply !== r.reply || s.replyStatus !== r.status)) { s.reply = r.reply || ''; s.replyStatus = r.status || ''; changed = true; }
+              });
+            }).catch(function () {});
+          });
+        });
+        return rp;
+      }).then(function () {
+        state.inboxBusy = false;
+        if (changed) { saveSent(); state.localDirty = true; rerenderChat(); }
+      });
     }).catch(function () { state.inboxBusy = false; });
   }
   function startInboxTimer() {
     if (state.inboxTimer) clearInterval(state.inboxTimer);
-    state.inboxTimer = setInterval(function () { syncInbox(false); }, 20000);
+    state.inboxTimer = setInterval(function () { syncInbox(false); }, 5000);
   }
 
   /* --- envoi --- */
